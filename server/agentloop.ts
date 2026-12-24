@@ -793,14 +793,14 @@ function startSize(s: Session, fixed: number): number {
   return Math.max(all, s.counted.tokens + estimate(s.messages.slice(s.counted.messages)));
 }
 
-/** Rough token estimate of text: ASCII stays at ~4 chars/token while non-ASCII
- *  scripts (Chinese, Hindi/Devanagari, Urdu/Arabic, emoji) count conservatively
- *  at ~1 token/code unit so summary requests fit smaller windows (#7731). */
+/** Rough token estimate of text: ASCII stays at ~4 chars/token, extended Latin
+ *  (German, French, Spanish diacritics, U+0080–U+024F) counts at ~2 chars/token,
+ *  and dense non-Latin scripts (Chinese, Hindi/Devanagari, Urdu/Arabic, emoji)
+ *  count conservatively at ~1 token/code unit so summary requests fit smaller windows (#7731). */
+const charUnits = (code: number) => (code <= 0x7f ? 1 : code <= 0x024f ? 2 : 4);
 const textTokens = (text: string) => {
   let units = 0;
-  for (let i = 0; i < text.length; i++) {
-    units += text.charCodeAt(i) > 0x7f ? 4 : 1;
-  }
+  for (let i = 0; i < text.length; i++) units += charUnits(text.charCodeAt(i));
   return Math.ceil(units / 4);
 };
 
@@ -817,7 +817,7 @@ function asText(messages: Msg[], maxTokens: number): string {
     const maxUnits = maxTokens * 4;
     let start = text.length;
     while (start > 0) {
-      const next = text.charCodeAt(start - 1) > 0x7f ? 4 : 1;
+      const next = charUnits(text.charCodeAt(start - 1));
       if (units + next > maxUnits) break;
       units += next;
       start--;
